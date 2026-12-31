@@ -1,0 +1,50 @@
+name: Build RohitMusic APK
+
+# Builds an installable RohitMusic debug APK (debug builds are signed with the
+# standard Android debug key, so no signing secrets are needed) and uploads it
+# as a workflow artifact named "RohitMusic". Download it from the Actions run
+# page or, for the newest run, via the repo's Actions tab.
+# Based on the project's own .github/workflows/android.yml (JDK 21, recursive
+# submodules — the `core` submodule is required by settings.gradle.kts).
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+
+      - name: set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: "microsoft"
+          cache: 'gradle'
+
+      # Same pre-build step the upstream workflow runs: generates the
+      # aboutLibraries.json the app bundles.
+      - name: Generate aboutLibraries.json
+        run: ./gradlew exportLibraryDefinitions
+
+      # FOSS configuration (isFullBuild stays unset/false): no Sentry, Last.fm
+      # or signing secrets required.
+      - name: Build RohitMusic debug APK
+        run: ./gradlew :androidApp:assembleDebug
+
+      - name: Rename APK to RohitMusic
+        run: |
+          APK=$(ls androidApp/build/outputs/apk/debug/*.apk | head -n 1)
+          echo "Built APK: $APK"
+          cp "$APK" RohitMusic.apk
+          ls -lh RohitMusic.apk
+
+      - name: Upload RohitMusic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RohitMusic
+          path: RohitMusic.apk
